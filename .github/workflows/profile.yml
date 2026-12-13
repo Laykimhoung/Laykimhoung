@@ -24,15 +24,70 @@ jobs:
                 const num = (n) => { n = +n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? (n / 1000).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'k' : n.toLocaleString('en-US') }
                 const r1 = (n) => Math.round(n * 10) / 10
                 const mix = (a, b, t) => '#' + [0, 2, 4].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')
-                // Colours from a theme: { bg, fg, line, point } as hex without #.
+                // Colours from a theme: { bg, fg, line, line2?, point, surface?, chip?, chipBorder?, border?, track?, muted?, faint?, heat? } as hex without #.
                 function palette(t, hideBorder) {
                   const lum = (h) => [0, 2, 4].reduce((a, i, k) => a + parseInt(h.slice(i, i + 2), 16) * [0.2126, 0.7152, 0.0722][k], 0) / 255
-                  return { dark: lum(t.bg) < 0.4, bg: '#' + t.bg, fg: '#' + t.fg, accent: '#' + t.line, point: '#' + t.point, muted: mix(t.fg, t.bg, 0.38), faint: mix(t.fg, t.bg, 0.82), track: mix(t.fg, t.bg, 0.9), border: hideBorder ? 'none' : mix(t.fg, t.bg, 0.78) }
+                  const dark = lum(t.bg) < 0.4
+                  return {
+                    dark,
+                    bg: '#' + t.bg,
+                    fg: '#' + t.fg,
+                    accent: '#' + t.line,
+                    accent2: t.line2 ? '#' + t.line2 : '#' + t.line,
+                    point: '#' + t.point,
+                    surface: t.surface ? '#' + t.surface : mix(t.fg, t.bg, 0.94),
+                    chip: t.chip ? '#' + t.chip : mix(t.line, t.bg, 0.86),
+                    chipBorder: t.chipBorder ? '#' + t.chipBorder : mix(t.line, t.bg, 0.65),
+                    muted: t.muted ? '#' + t.muted : mix(t.fg, t.bg, 0.38),
+                    faint: t.faint ? '#' + t.faint : mix(t.fg, t.bg, 0.86),
+                    track: t.track ? '#' + t.track : mix(t.fg, t.bg, 0.9),
+                    border: hideBorder ? 'none' : (t.border ? '#' + t.border : mix(t.fg, t.bg, 0.82)),
+                    heat: t.heat ? t.heat.map((h) => '#' + h) : null
+                  }
                 }
-                function frame(w, h, p, title, body, label) {
+                const MOTION_CSS = '@keyframes rise{from{opacity:.85;transform:translateY(5px)}to{opacity:1;transform:none}}' +
+                  '@keyframes wave{0%,100%{opacity:1}50%{opacity:.58}}' +
+                  '@keyframes barX{from{transform:scaleX(0.7)}to{transform:scaleX(1)}}' +
+                  '@keyframes pulse{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:1;transform:scale(1.18)}}' +
+                  '@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}' +
+                  '@keyframes ringDraw{from{stroke-dashoffset:var(--s,120)}to{stroke-dashoffset:var(--o,0)}}' +
+                  '@keyframes sweep{0%{transform:translateX(-110%)}45%,100%{transform:translateX(210%)}}' +
+                  '@keyframes sliceGrow{from{stroke-dasharray:var(--d0)}to{stroke-dasharray:var(--d1)}}' +
+                  '@keyframes sheenBar{0%{transform:translateX(-80px)}42%,100%{transform:translateX(280px)}}' +
+                  '.r{transform-box:fill-box;animation:rise .55s cubic-bezier(.23,1,.32,1) both}' +
+                  '.bx{transform-box:fill-box;transform-origin:0 50%;animation:barX .65s cubic-bezier(.23,1,.32,1) both}' +
+                  '.pl{transform-box:fill-box;transform-origin:50% 50%;animation:pulse 2.4s ease-in-out infinite}' +
+                  '.orb{transform-box:fill-box;transform-origin:50% 50%;animation:spin 14s linear infinite}' +
+                  '.orbS{transform-box:fill-box;transform-origin:50% 50%;animation:spin 32s linear infinite}' +
+                  '.rg{animation:ringDraw 1s cubic-bezier(.23,1,.32,1) both}' +
+                  '.sl{animation:sliceGrow .7s cubic-bezier(.23,1,.32,1) both}' +
+                  '.sb{transform-box:fill-box;animation:sheenBar 3.4s ease-in-out infinite}' +
+                  '.c{animation:wave 3.6s ease-in-out infinite}' +
+                  '.sw{transform-box:fill-box;animation:sweep 5.5s ease-in-out infinite}' +
+                  '@media (prefers-reduced-motion:reduce){.r,.bx,.pl,.orb,.orbS,.rg,.sl,.sb,.c,.sw{animation:none !important;opacity:1 !important;transform:none !important;stroke-dashoffset:var(--o,0) !important;stroke-dasharray:var(--d1,none) !important}}'
+                function frame(w, h, p, title, body, label, badge, solidBadge) {
+                  let head = ''
+                  if (title) {
+                    head = '<text x="24" y="34" font-size="15" font-weight="600" fill="' + p.fg + '">' + esc(title) + '</text>'
+                    if (badge) {
+                      const bw = Math.round(String(badge).length * 6.4 + (solidBadge ? 22 : 30))
+                      const bx = w - 24 - bw
+                      if (solidBadge) {
+                        head += '<rect x="' + bx + '" y="17" width="' + bw + '" height="22" rx="11" fill="url(#cg)"/><text x="' + (bx + bw / 2) + '" y="32" font-size="10.5" font-weight="700" letter-spacing="0.4" text-anchor="middle" fill="#ffffff">' + esc(badge) + '</text>'
+                      } else {
+                        head += '<rect x="' + bx + '" y="17" width="' + bw + '" height="22" rx="11" fill="' + p.chip + '" stroke="' + p.chipBorder + '"/><circle class="pl" cx="' + (bx + 11) + '" cy="28" r="2.6" fill="' + p.accent + '"/><text x="' + (bx + bw / 2 + 4) + '" y="32" font-size="11" font-weight="600" text-anchor="middle" fill="' + p.accent + '">' + esc(badge) + '</text>'
+                      }
+                    }
+                    head += '<line x1="24" y1="53" x2="' + (w - 24) + '" y2="53" stroke="' + p.faint + '"/>'
+                  }
+                  const defs = '<defs><linearGradient id="cg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="' + p.accent2 + '"/><stop offset="55%" stop-color="' + p.accent + '"/><stop offset="100%" stop-color="' + p.point + '"/></linearGradient>' +
+                    '<linearGradient id="sh" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="' + p.accent + '" stop-opacity="0"/><stop offset="50%" stop-color="' + p.point + '" stop-opacity="0.14"/><stop offset="100%" stop-color="' + p.accent + '" stop-opacity="0"/></linearGradient>' +
+                    '<clipPath id="cf"><rect x="0.5" y="0.5" width="' + (w - 1) + '" height="' + (h - 1) + '" rx="12"/></clipPath></defs>'
                   return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(label || title) + '"><title>' + esc(label || title) + '</title>' +
-                    '<rect x="0.5" y="0.5" width="' + (w - 1) + '" height="' + (h - 1) + '" rx="8" fill="' + p.bg + '" stroke="' + p.border + '"/>' +
-                    '<g font-family="' + FONT + '">' + (title ? '<text x="24" y="38" font-size="17" font-weight="600" fill="' + p.accent + '">' + esc(title) + '</text>' : '') + body + '</g></svg>'
+                    '<style>' + MOTION_CSS + '</style>' + defs +
+                    '<rect x="0.5" y="0.5" width="' + (w - 1) + '" height="' + (h - 1) + '" rx="12" fill="' + p.bg + '" stroke="' + p.border + '"/>' +
+                    '<rect x="0" y="0" width="' + w + '" height="2.5" fill="url(#cg)" clip-path="url(#cf)"/>' +
+                    '<g font-family="' + FONT + '">' + head + body + '</g></svg>'
                 }
                 // Small line icons (24 px grid, stroked) for the stats rows and trophies.
                 const ICON = {
@@ -54,25 +109,81 @@ jobs:
 
                 const ROWS = { stars: 'Stars earned', commits: 'Commits', prs: 'Pull requests', issues: 'Issues', contribs: 'Contributed to', prs_merged: 'Pull requests merged', prs_merged_percentage: 'Merged PR rate', reviews: 'Code reviews', discussions_started: 'Discussions started', discussions_answered: 'Discussions answered' }
                 // A level from 1 to 10 out of a weighted, log-scaled score of the year's work.
-                function level(d) {
-                  const s = Math.log10(1 + (d.commits || 0)) * 2 + Math.log10(1 + (d.prs || 0)) * 2.4 + Math.log10(1 + (d.stars || 0)) * 2.2 + Math.log10(1 + (d.followers || 0)) * 1.6 + Math.log10(1 + (d.reviews || 0)) * 1.2 + Math.log10(1 + (d.issues || 0))
+                function level(d, o) {
+                  const commits = o && o.allCommits ? (d.commitsAll || d.commits || 0) : (d.commits || 0)
+                  const s = Math.log10(1 + commits) * 2 + Math.log10(1 + (d.prs || 0)) * 2.4 + Math.log10(1 + (d.stars || 0)) * 2.2 + Math.log10(1 + (d.followers || 0)) * 1.6 + Math.log10(1 + (d.reviews || 0)) * 1.2 + Math.log10(1 + (d.issues || 0))
                   return Math.max(1, Math.min(10, Math.round(s * 0.55)))
+                }
+                function rank(d, o) {
+                  const commits = o && o.allCommits ? (d.commitsAll || d.commits || 0) : (d.commits || 0)
+                  const s = Math.log10(1 + commits) * 2 + Math.log10(1 + (d.prs || 0)) * 2.4 + Math.log10(1 + (d.stars || 0)) * 2.2 + Math.log10(1 + (d.followers || 0)) * 1.6 + Math.log10(1 + (d.reviews || 0)) * 1.2 + Math.log10(1 + (d.issues || 0))
+                  const pct = Math.min(0.96, Math.max(0.25, s / 19.5))
+                  if (s >= 19.0) return { grade: 'S+', label: 'Legend', pct }
+                  if (s >= 16.5) return { grade: 'S', label: 'Elite', pct }
+                  if (s >= 14.0) return { grade: 'A+', label: 'Master', pct }
+                  if (s >= 11.5) return { grade: 'A', label: 'Pro', pct }
+                  if (s >= 9.0) return { grade: 'B+', label: 'Active', pct }
+                  if (s >= 6.5) return { grade: 'B', label: 'Rising', pct }
+                  return { grade: 'C', label: 'Starter', pct }
                 }
                 function stats(d, o, p) {
                   const rows = (o.rows && o.rows.length ? o.rows : ['stars', 'commits', 'prs', 'issues', 'contribs']).filter((k) => ROWS[k])
                   const val = (k) => (k === 'prs_merged_percentage' ? (d.prs ? Math.round((d.prs_merged || 0) / d.prs * 1000) / 10 : 0) + '%' : num(k === 'commits' && o.allCommits ? d.commitsAll || d.commits : d[k]))
                   const label = (k) => ROWS[k] + (k === 'commits' ? (o.allCommits ? ' (all time)' : ' (this year)') : k === 'reviews' ? ' (this year)' : '')
-                  const H = Math.max(150, 62 + rows.length * 26 + 18), W = o.hideRank ? 400 : 480
-                  const body = rows.map((k, i) => { const y = 74 + i * 26; return (o.icons ? icon(k, 24, y - 13, 16, p.accent) : '') + '<text x="' + (o.icons ? 48 : 24) + '" y="' + y + '" font-size="14" fill="' + p.fg + '">' + esc(label(k)) + '</text><text x="' + (o.hideRank ? 376 : 330) + '" y="' + y + '" font-size="14" font-weight="600" text-anchor="end" fill="' + p.fg + '">' + esc(val(k)) + '</text>' }).join('')
+                  const title = o.title || ((d.name || d.login) + '’s GitHub stats')
+                  const badge = o.badge || (o.allCommits ? 'ALL TIME' : 'This year')
+                  if (o.layout === 'hero') {
+                    const W = 422, H = 244, rk = rank(d, o), primary = rows.includes('commits') ? 'commits' : rows[0]
+                    const rest = rows.filter((k) => k !== primary).slice(0, 4)
+                    const cx = 358, cy = 99, R = 22, C = r1(2 * Math.PI * R), off = r1(C * (1 - rk.pct)), startOff = r1(C * 0.65)
+                    const hero = '<g class="r" style="animation-delay:0.05s">' +
+                      '<rect x="24" y="66" width="374" height="66" rx="11" fill="' + p.chip + '" stroke="' + p.chipBorder + '"/>' +
+                      '<rect x="24" y="76" width="3.5" height="46" rx="1.75" fill="url(#cg)"/>' +
+                      (o.icons ? '<rect x="38" y="79" width="20" height="20" rx="6" fill="' + p.bg + '" stroke="' + p.chipBorder + '"/>' + icon(primary, 42, 83, 12, p.accent) : '') +
+                      '<text x="' + (o.icons ? 66 : 38) + '" y="93" font-size="12" font-weight="600" fill="' + p.muted + '">' + esc(label(primary)) + '</text>' +
+                      '<text x="38" y="121" font-size="25" font-weight="800" fill="' + p.fg + '">' + esc(val(primary)) + '</text>' +
+                      (o.hideRank ? '' : '<circle class="orb" cx="' + cx + '" cy="' + cy + '" r="' + (R + 5.5) + '" fill="none" stroke="' + p.chipBorder + '" stroke-width="1.2" stroke-dasharray="3.5 5"/>' +
+                        '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="' + p.bg + '" stroke="' + p.track + '" stroke-width="4.5"/>' +
+                        '<circle class="rg" cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="url(#cg)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + off + '" style="--s:' + startOff + ';--o:' + off + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>' +
+                        '<text x="' + cx + '" y="' + (cy + 3.5) + '" font-size="15.5" font-weight="800" text-anchor="middle" fill="' + p.accent + '">' + rk.grade + '</text>' +
+                        '<text x="' + cx + '" y="' + (cy + 13) + '" font-size="7" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="' + p.muted + '">RANK</text>') +
+                      '</g>'
+                    const grid = rest.map((k, i) => {
+                      const gx = i % 2 ? 215 : 24, gy = 142 + Math.floor(i / 2) * 46
+                      const chip = o.icons ? '<rect x="' + (gx + 10) + '" y="' + (gy + 9) + '" width="20" height="20" rx="6" fill="' + p.chip + '" stroke="' + p.chipBorder + '"/>' + icon(k, gx + 14, gy + 13, 12, p.accent) : ''
+                      return '<g class="r" style="animation-delay:' + r1(0.1 + i * 0.05) + 's">' +
+                        '<rect x="' + gx + '" y="' + gy + '" width="183" height="39" rx="9" fill="' + p.surface + '" stroke="' + p.faint + '"/>' +
+                        chip +
+                        '<text x="' + (gx + (o.icons ? 37 : 12)) + '" y="' + (gy + 23.5) + '" font-size="11.5" font-weight="500" fill="' + p.muted + '">' + esc(label(k)) + '</text>' +
+                        '<text x="' + (gx + 173) + '" y="' + (gy + 24) + '" font-size="13.5" font-weight="700" text-anchor="end" fill="' + p.fg + '">' + esc(val(k)) + '</text></g>'
+                    }).join('')
+                    return frame(W, H, p, title, hero + grid, title, badge, o.solidBadge)
+                  }
+                  const H = Math.max(244, 68 + rows.length * 32 + 16), W = o.hideRank ? 320 : 422
+                  const rw = o.hideRank ? 272 : 256
+                  const body = rows.map((k, i) => {
+                    const y = 68 + i * 32, hi = k === 'commits'
+                    const chip = o.icons ? '<rect x="30" y="' + (y + 4) + '" width="19" height="19" rx="5.5" fill="' + (hi ? p.bg : p.chip) + '" stroke="' + p.chipBorder + '"/>' + icon(k, 33.5, y + 7.5, 12, p.accent) : ''
+                    return '<g class="r" style="animation-delay:' + r1(0.05 + i * 0.05) + 's">' +
+                      '<rect x="24" y="' + y + '" width="' + rw + '" height="27" rx="8" fill="' + (hi ? p.chip : p.surface) + '" stroke="' + (hi ? p.chipBorder : p.faint) + '"/>' +
+                      chip +
+                      '<text x="' + (o.icons ? 56 : 34) + '" y="' + (y + 17.5) + '" font-size="12" font-weight="' + (hi ? '600' : '500') + '" fill="' + p.fg + '">' + esc(label(k)) + '</text>' +
+                      '<text x="' + (24 + rw - 10) + '" y="' + (y + 18) + '" font-size="12.5" font-weight="700" text-anchor="end" fill="' + (hi ? p.accent : p.fg) + '">' + esc(val(k)) + '</text></g>'
+                  }).join('')
                   let ring = ''
                   if (!o.hideRank) {
-                    const lv = level(d), cx = 412, cy = H / 2 + 8, R = 38, C = 2 * Math.PI * R
-                    ring = '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="' + p.track + '" stroke-width="7"/>' +
-                      '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="' + p.accent + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + r1(C * lv / 10) + ' ' + r1(C) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>' +
-                      '<text x="' + cx + '" y="' + (cy + 4) + '" font-size="26" font-weight="700" text-anchor="middle" fill="' + p.fg + '">' + lv + '</text>' +
-                      '<text x="' + cx + '" y="' + (cy + 22) + '" font-size="11" text-anchor="middle" fill="' + p.muted + '">level</text>'
+                    const rk = rank(d, o), gx = 292, gw = 106, gh = H - 84, cx = gx + gw / 2, cy = 68 + gh / 2 - 14, R = 31, C = r1(2 * Math.PI * R), off = r1(C * (1 - rk.pct)), startOff = r1(C * 0.65)
+                    ring = '<rect x="' + gx + '" y="68" width="' + gw + '" height="' + gh + '" rx="12" fill="' + p.surface + '" stroke="' + p.faint + '"/>' +
+                      '<circle class="orb" cx="' + cx + '" cy="' + cy + '" r="' + (R + 7) + '" fill="none" stroke="' + p.chipBorder + '" stroke-width="1.2" stroke-dasharray="4 6"/>' +
+                      '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="' + p.bg + '" stroke="' + p.track + '" stroke-width="6"/>' +
+                      '<circle class="rg" cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="url(#cg)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + off + '" style="--s:' + startOff + ';--o:' + off + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>' +
+                      '<g class="r" style="animation-delay:0.12s"><text x="' + cx + '" y="' + (cy + 5) + '" font-size="24" font-weight="800" text-anchor="middle" fill="' + p.accent + '">' + rk.grade + '</text>' +
+                      '<text x="' + cx + '" y="' + (cy + 19) + '" font-size="9" font-weight="700" letter-spacing="0.8" text-anchor="middle" fill="' + p.muted + '">RANK</text></g>' +
+                      '<rect x="' + (cx - 38) + '" y="' + (68 + gh - 34) + '" width="76" height="22" rx="11" fill="' + p.chip + '" stroke="' + p.chipBorder + '"/>' +
+                      '<circle class="pl" cx="' + (cx - 25) + '" cy="' + (68 + gh - 23) + '" r="2.8" fill="' + p.accent + '"/>' +
+                      '<text x="' + (cx + 5) + '" y="' + (68 + gh - 19) + '" font-size="11" font-weight="600" text-anchor="middle" fill="' + p.accent + '">' + rk.grade + ' · ' + rk.label + '</text>'
                   }
-                  return frame(W, H, p, (d.name || d.login) + '’s GitHub stats', body + ring)
+                  return frame(W, H, p, title, body + ring, title, badge, o.solidBadge)
                 }
                 function langs(d, o, p) {
                   const ls = (d.langs || []).slice(0, Math.max(1, Math.min(20, o.count || 6)))
@@ -99,15 +210,49 @@ jobs:
                     return frame(W, H, p, title, arcs + list)
                   }
                   if (layout === 'normal') {
-                    const W = 340, H = 60 + ls.length * 40 + 6
-                    return frame(W, H, p, title, ls.map((l, i) => { const y = 72 + i * 40; return '<text x="24" y="' + y + '" font-size="13" fill="' + p.fg + '">' + esc(l.name) + '</text><text x="316" y="' + y + '" font-size="12" text-anchor="end" fill="' + p.muted + '">' + pct(l) + '</text>' +
-                      '<rect x="24" y="' + (y + 8) + '" width="292" height="8" rx="4" fill="' + p.track + '"/><rect x="24" y="' + (y + 8) + '" width="' + r1(Math.max(8, l.size / total * 292)) + '" height="8" rx="4" fill="' + col(l) + '"/>' }).join(''))
+                    const W = 422, H = 74 + ls.length * 40 + 8
+                    return frame(W, H, p, title, ls.map((l, i) => { const y = 84 + i * 40; return '<g class="r" style="animation-delay:' + r1(0.06 + i * 0.04) + 's"><text x="24" y="' + y + '" font-size="13" fill="' + p.fg + '">' + esc(l.name) + '</text><text x="398" y="' + y + '" font-size="12" text-anchor="end" fill="' + p.muted + '">' + pct(l) + '</text>' +
+                      '<rect x="24" y="' + (y + 8) + '" width="374" height="8" rx="4" fill="' + p.track + '"/><rect class="bx" x="24" y="' + (y + 8) + '" width="' + r1(Math.max(8, l.size / total * 374)) + '" height="8" rx="4" fill="' + col(l) + '"/></g>' }).join(''), title, 'Top ' + ls.length)
                   }
-                  let x = 24
-                  const bar = ls.map((l) => { const w = l.size / total * 292; const s = '<rect x="' + r1(x) + '" y="54" width="' + r1(Math.max(w, 1)) + '" height="10" fill="' + col(l) + '"/>'; x += w; return s }).join('')
-                  const rows = Math.ceil(ls.length / 2)
-                  const list = ls.map((l, i) => { const cx = i % 2 ? 180 : 24; const cy = 94 + Math.floor(i / 2) * 22; return '<circle cx="' + (cx + 5) + '" cy="' + (cy - 4) + '" r="5" fill="' + col(l) + '"/><text x="' + (cx + 16) + '" y="' + cy + '" font-size="13" fill="' + p.fg + '">' + esc(l.name) + ' <tspan fill="' + p.muted + '">' + pct(l) + '</tspan></text>' }).join('')
-                  return frame(340, 78 + rows * 22 + 12, p, title, '<clipPath id="lb"><rect x="24" y="54" width="292" height="10" rx="5"/></clipPath><rect x="24" y="54" width="292" height="10" rx="5" fill="' + p.track + '"/><g clip-path="url(#lb)">' + bar + '</g>' + list)
+                  const W = 422, H = 268, R = 38, C = r1(2 * Math.PI * R), cx = 86, cy = 132
+                  const panel = '<rect x="24" y="66" width="124" height="186" rx="12" fill="' + p.surface + '" stroke="' + p.faint + '"/>' +
+                    '<circle class="orb" cx="' + cx + '" cy="' + cy + '" r="48.5" fill="none" stroke="' + p.chipBorder + '" stroke-width="1.2" stroke-dasharray="4 6"/>' +
+                    '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="' + p.track + '" stroke-width="11"/>'
+                  let deg = -90
+                  const gap = ls.length > 1 ? 1.4 : 0
+                  const arcs = ls.map((l, i) => {
+                    const frac = l.size / total, seg = frac * C
+                    const draw = r1(Math.max(1.2, seg - gap))
+                    const d0 = r1(draw * 0.85) + ' ' + C, d1 = draw + ' ' + C
+                    const slice = '<circle class="sl" cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="' + col(l) + '" stroke-width="11" stroke-dasharray="' + d1 + '" style="--d0:' + d0 + ';--d1:' + d1 + ';animation-delay:' + r1(0.04 + i * 0.03) + 's" transform="rotate(' + r1(deg) + ' ' + cx + ' ' + cy + ')"/>'
+                    deg += frac * 360
+                    return slice
+                  }).join('')
+                  const topLang = ls[0]
+                  const center = topLang ? '<circle class="pl" cx="' + cx + '" cy="' + cy + '" r="26.5" fill="none" stroke="' + p.chipBorder + '" stroke-width="1"/>' +
+                    '<text x="' + cx + '" y="' + (cy + 3.5) + '" font-size="13.5" font-weight="800" text-anchor="middle" fill="' + p.fg + '">' + pct(topLang) + '</text>' +
+                    '<text x="' + cx + '" y="' + (cy + 14.5) + '" font-size="8" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="' + p.muted + '">TOP</text>' +
+                    '<rect x="34" y="212" width="104" height="24" rx="12" fill="' + p.chip + '" stroke="' + p.chipBorder + '"/>' +
+                    '<circle cx="47" cy="224" r="3.5" fill="' + col(topLang) + '"/>' +
+                    '<text x="56" y="228" font-size="11" font-weight="600" fill="' + p.fg + '">' + esc(topLang.name) + '</text>' : ''
+                  const maxSize = Math.max(1, ...ls.map((l) => l.size))
+                  const lx0 = 158, lw = 240, stepY = ls.length > 8 ? 18.8 : 23, rh = ls.length > 8 ? 16.5 : 20
+                  const rows = ls.map((l, i) => {
+                    const y = r1(66 + i * stepY), bw = r1(Math.max(10, l.size / maxSize * lw)), c = col(l)
+                    const clipId = 'lc' + i
+                    return '<g class="r" style="animation-delay:' + r1(0.04 + i * 0.032) + 's">' +
+                      '<clipPath id="' + clipId + '"><rect x="' + lx0 + '" y="' + y + '" width="' + lw + '" height="' + rh + '" rx="5.5"/></clipPath>' +
+                      '<rect x="' + lx0 + '" y="' + y + '" width="' + lw + '" height="' + rh + '" rx="5.5" fill="' + p.surface + '" stroke="' + p.faint + '"/>' +
+                      '<g clip-path="url(#' + clipId + ')">' +
+                        '<rect class="bx" x="' + lx0 + '" y="' + y + '" width="' + bw + '" height="' + rh + '" fill="' + c + '" opacity="' + (p.dark ? '0.2' : '0.13') + '" style="animation-delay:' + r1(0.06 + i * 0.035) + 's"/>' +
+                        '<rect class="bx" x="' + lx0 + '" y="' + r1(y + rh - 2) + '" width="' + bw + '" height="2" fill="' + c + '" style="animation-delay:' + r1(0.06 + i * 0.035) + 's"/>' +
+                        '<rect class="sb" x="' + lx0 + '" y="' + y + '" width="52" height="' + rh + '" fill="#ffffff" opacity="' + (p.dark ? '0.1' : '0.32') + '" style="animation-delay:' + r1(i * 0.22) + 's"/>' +
+                      '</g>' +
+                      '<circle cx="' + (lx0 + 10) + '" cy="' + r1(y + rh / 2) + '" r="3" fill="' + c + '"/>' +
+                      '<text x="' + (lx0 + 18) + '" y="' + r1(y + rh / 2 + 3.4) + '" font-size="10.2" font-weight="' + (i === 0 ? '600' : '500') + '" fill="' + p.fg + '">' + esc(l.name) + '</text>' +
+                      '<text x="' + (lx0 + lw - 8) + '" y="' + r1(y + rh / 2 + 3.4) + '" font-size="10" font-weight="600" text-anchor="end" fill="' + (i === 0 ? p.fg : p.muted) + '">' + pct(l) + '</text></g>'
+                  }).join('')
+                  return frame(W, H, p, title, panel + '<g class="orbS">' + arcs + '</g>' + center + rows, title, 'Top ' + ls.length)
                 }
                 // Current and longest streak, by day or by week. A day that is not over yet does not break a streak.
                 function streaks(days, weekly, today) {
@@ -132,14 +277,27 @@ jobs:
                   const weekly = o.mode === 'weekly'
                   const s = streaks(d.days || [], weekly, d.today)
                   const unit = (n) => (weekly ? (n === 1 ? 'week' : 'weeks') : n === 1 ? 'day' : 'days')
-                  const cols = [[num(d.contributions), 'Contributions', 'past year'], [String(s.cur), 'Current streak', unit(s.cur)], [String(s.longest), 'Longest streak', unit(s.longest) + ' this year']]
-                  return frame(480, 168, p, '', cols.map((c, i) => {
-                    const cx = 80 + i * 160
-                    return (i === 1 ? '<circle cx="' + cx + '" cy="62" r="34" fill="none" stroke="' + p.accent + '" stroke-width="5"/>' : '') +
-                      '<text x="' + cx + '" y="' + (i === 1 ? 72 : 70) + '" font-size="28" font-weight="700" text-anchor="middle" fill="' + (i === 1 ? p.accent : p.fg) + '">' + c[0] + '</text>' +
-                      '<text x="' + cx + '" y="124" font-size="14" font-weight="600" text-anchor="middle" fill="' + p.fg + '">' + c[1] + '</text>' +
-                      '<text x="' + cx + '" y="144" font-size="12" text-anchor="middle" fill="' + p.muted + '">' + c[2] + '</text>'
-                  }).join('') + '<line x1="160" y1="30" x2="160" y2="146" stroke="' + p.faint + '"/><line x1="320" y1="30" x2="320" y2="146" stroke="' + p.faint + '"/>', 'Contribution streak: ' + s.cur + ' current, ' + s.longest + ' longest')
+                  const cols = [
+                    { x: 24, w: 114, val: num(d.contributions), title: 'Contributions', sub: 'past year', icon: 'M3 12h4l3-7 4 14 3-7h4' },
+                    { x: 148, w: 126, val: String(s.cur), title: 'Current streak', sub: unit(s.cur), hero: true },
+                    { x: 284, w: 114, val: String(s.longest), title: 'Longest streak', sub: unit(s.longest) + ' this year', icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' }
+                  ]
+                  const C = r1(2 * Math.PI * 29), startOff = r1(C * 0.65)
+                  return frame(422, 268, p, 'Contribution streak', cols.map((c, i) => {
+                    const cx = c.x + c.w / 2
+                    const box = '<rect x="' + c.x + '" y="66" width="' + c.w + '" height="186" rx="12" fill="' + (c.hero ? p.chip : p.surface) + '" stroke="' + (c.hero ? p.chipBorder : p.faint) + '"/>'
+                    const top = c.hero
+                      ? '<circle class="orb" cx="' + cx + '" cy="132" r="37" fill="none" stroke="' + p.chipBorder + '" stroke-width="1.2" stroke-dasharray="4 6"/>' +
+                        '<circle cx="' + cx + '" cy="132" r="30" fill="' + p.bg + '" stroke="' + p.track + '" stroke-width="5"/>' +
+                        '<circle class="rg" cx="' + cx + '" cy="132" r="30" fill="none" stroke="url(#cg)" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="0" style="--s:' + startOff + ';--o:0" transform="rotate(-90 ' + cx + ' 132)"/>' +
+                        '<text x="' + cx + '" y="140" font-size="24" font-weight="800" text-anchor="middle" fill="' + p.accent + '">' + c.val + '</text>'
+                      : '<rect x="' + (cx - 14) + '" y="86" width="28" height="28" rx="8" fill="' + p.bg + '" stroke="' + p.faint + '"/>' +
+                        '<path transform="translate(' + (cx - 7) + ' 93) scale(0.58)" d="' + c.icon + '" fill="none" stroke="' + p.accent + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+                        '<text x="' + cx + '" y="158" font-size="25" font-weight="800" text-anchor="middle" fill="' + p.fg + '">' + c.val + '</text>'
+                    return '<g class="r" style="animation-delay:' + r1(0.06 + i * 0.08) + 's">' + box + top +
+                      '<text x="' + cx + '" y="204" font-size="12" font-weight="600" text-anchor="middle" fill="' + p.fg + '">' + c.title + '</text>' +
+                      '<text x="' + cx + '" y="222" font-size="11" text-anchor="middle" fill="' + (c.hero ? p.accent : p.muted) + '">' + c.sub + '</text></g>'
+                  }).join(''), 'Contribution streak: ' + s.cur + ' current, ' + s.longest + ' longest', weekly ? 'Weekly' : 'Daily')
                 }
                 // Trophies: a tier for each count, from the first step to the top one.
                 const TROPHY = [['stars', 'Stars', [1, 10, 50, 100, 500, 1000, 5000]], ['commits', 'Commits', [10, 50, 100, 500, 1000, 2000, 5000]], ['followers', 'Followers', [1, 10, 50, 100, 500, 1000, 5000]],
@@ -312,18 +470,29 @@ jobs:
                   const W = 860, X = 32
                   let y = 0
                   const out = []
-                  out.push('<text x="' + X + '" y="44" font-size="20" font-weight="700" fill="' + p.fg + '">' + esc(d.name || d.login) + '</text>' + (d.name && d.login ? '<text x="' + X + '" y="66" font-size="13" fill="' + p.muted + '">@' + esc(d.login) + '</text>' : ''))
-                  const counts = [['contributions', 'contributions'], ['stars', 'stars'], ['followers', 'followers'], ['repos', 'repositories'], ['prs', 'pull requests']]
-                  out.push(counts.map(([k, l], i) => '<text x="' + (W - X - (counts.length - 1 - i) * 116) + '" y="44" font-size="20" font-weight="700" text-anchor="end" fill="' + p.accent + '">' + num(d[k]) + '</text><text x="' + (W - X - (counts.length - 1 - i) * 116) + '" y="64" font-size="12" text-anchor="end" fill="' + p.muted + '">' + l + '</text>').join(''))
-                  y = 92
-                  const head = (t) => { out.push('<text x="' + X + '" y="' + (y + 20) + '" font-size="14" font-weight="600" fill="' + p.fg + '">' + t + '</text>'); y += 34 }
+                  out.push('<clipPath id="oh"><rect x="1" y="2.5" width="' + (W - 2) + '" height="82"/></clipPath><rect x="1" y="2.5" width="' + (W - 2) + '" height="82" fill="' + p.surface + '" clip-path="url(#oh)"/><rect class="sw" x="0" y="2.5" width="320" height="82" fill="url(#sh)" clip-path="url(#oh)"/><line x1="1" y1="84.5" x2="' + (W - 1) + '" y2="84.5" stroke="' + p.faint + '"/>')
+                  const handle = d.login ? '@' + esc(d.login) : ''
+                  const pillW = handle ? Math.max(92, Math.round(handle.length * 6.8 + 30)) : 0
+                  out.push('<text class="r" x="' + X + '" y="39" font-size="20" font-weight="700" fill="' + p.fg + '">' + esc(d.name || d.login) + '</text>' +
+                    (d.name && d.login ? '<g class="r" style="animation-delay:0.06s"><rect x="' + X + '" y="48" width="' + pillW + '" height="21" rx="10.5" fill="' + p.chip + '" stroke="' + p.chipBorder + '"/><circle class="pl" cx="' + (X + 12) + '" cy="58.5" r="3.2" fill="' + p.accent + '"/><text x="' + (X + 22) + '" y="62.5" font-size="11.5" font-weight="600" fill="' + p.muted + '">' + handle + '</text></g>' : ''))
+                  const counts = [['contributions', 'Contributions'], ['stars', 'Stars'], ['followers', 'Followers'], ['repos', 'Repositories'], ['prs', 'Pull requests']]
+                  out.push(counts.map(([k, l], i) => {
+                    const kx = W - X - (counts.length - 1 - i) * 108
+                    return '<g class="r" style="animation-delay:' + r1(0.06 + i * 0.05) + 's"><text x="' + kx + '" y="41" font-size="20" font-weight="700" text-anchor="end" fill="' + (i === 0 ? p.accent : p.fg) + '">' + num(d[k]) + '</text><text x="' + kx + '" y="61" font-size="11.5" text-anchor="end" fill="' + p.muted + '">' + l + '</text></g>'
+                  }).join(''))
+                  y = 98
+                  const head = (t) => { out.push('<text x="' + X + '" y="' + (y + 18) + '" font-size="13.5" font-weight="600" fill="' + p.fg + '">' + t + '</text>'); y += 32 }
                   if (o.calendar !== false) {
-                    head('The year')
                     const cells = calendar(d.days), cols = cells.length ? cells[cells.length - 1].col + 1 : 53
-                    const step = (W - 2 * X + 2.6) / cols, G = 2.6, S = r1(step - G)
-                    const levels = [p.track, mix(p.accent.slice(1), p.bg.slice(1), 0.65), mix(p.accent.slice(1), p.bg.slice(1), 0.4), mix(p.accent.slice(1), p.bg.slice(1), 0.18), p.accent]
-                    out.push(cells.map((x) => '<rect x="' + r1(X + x.col * step) + '" y="' + r1(y + x.row * step) + '" width="' + S + '" height="' + S + '" rx="2.5" fill="' + levels[x.lvl] + '"/>').join(''))
-                    y += r1(7 * step) + 18
+                    const step = (W - 2 * X + 3) / cols, G = 3, S = r1(step - G)
+                    const levels = p.heat || [p.track, mix(p.accent.slice(1), p.bg.slice(1), 0.65), mix(p.accent.slice(1), p.bg.slice(1), 0.4), mix(p.accent.slice(1), p.bg.slice(1), 0.18), p.accent]
+                    out.push('<text x="' + X + '" y="' + (y + 18) + '" font-size="13.5" font-weight="600" fill="' + p.fg + '">Contribution activity <tspan font-weight="400" fill="' + p.muted + '">· past year</tspan></text>' +
+                      '<text x="714" y="' + (y + 17) + '" font-size="11" text-anchor="end" fill="' + p.muted + '">Less</text>' +
+                      levels.map((c, k) => '<rect x="' + (722 + k * 14) + '" y="' + (y + 8) + '" width="10" height="10" rx="2.5" fill="' + c + '"/>').join('') +
+                      '<text x="798" y="' + (y + 17) + '" font-size="11" fill="' + p.muted + '">More</text>')
+                    y += 32
+                    out.push(cells.map((x) => '<rect' + (x.lvl ? ' class="c" style="animation-delay:' + r1(x.col * 0.04) + 's"' : '') + ' x="' + r1(X + x.col * step) + '" y="' + r1(y + x.row * step) + '" width="' + S + '" height="' + S + '" rx="2.5" fill="' + levels[x.lvl] + '"/>').join(''))
+                    y += r1(7 * step) + 16
                   }
                   if (o.languages) {
                     head('Languages')
@@ -377,12 +546,33 @@ jobs:
                   const list = ls.map((l, i) => { const cx = i % 2 ? 210 : 24, cy = 110 + Math.floor(i / 2) * 22; return '<circle cx="' + (cx + 5) + '" cy="' + (cy - 4) + '" r="5" fill="#' + WAKA[i % WAKA.length] + '"/><text x="' + (cx + 16) + '" y="' + cy + '" font-size="13" fill="' + p.fg + '">' + esc(l.name) + ' <tspan fill="' + p.muted + '">' + esc(l.text || l.percent.toFixed(1) + '%') + '</tspan></text>' }).join('')
                   return frame(400, 96 + Math.ceil(ls.length / 2) * 22 + 6, p, title, '<text x="24" y="60" font-size="13" fill="' + p.muted + '">' + sub + '</text><clipPath id="wb"><rect x="24" y="72" width="352" height="10" rx="5"/></clipPath><rect x="24" y="72" width="352" height="10" rx="5" fill="' + p.track + '"/><g clip-path="url(#wb)">' + bar + '</g>' + list)
                 }
-                return { palette, stats, langs, streak, streaks, trophies, activity, repo, contributors, calendar, snake, city, overview, wakatime, level, ROWS }
+                function views(v, o, p) {
+                  const W = 204, H = 40, count = esc((v && v.count) || o.fallback || '700+')
+                  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Profile views: ' + count + '"><title>Profile views: ' + count + '</title>' +
+                    '<style>@keyframes pulseV{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:1;transform:scale(1.25)}}.pv{transform-box:fill-box;transform-origin:50% 50%;animation:pulseV 2.2s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.pv{animation:none !important;opacity:1 !important;transform:none !important}}</style>' +
+                    '<defs><linearGradient id="vg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="' + p.accent2 + '"/><stop offset="100%" stop-color="' + p.point + '"/></linearGradient></defs>' +
+                    '<rect x="0.75" y="0.75" width="' + (W - 1.5) + '" height="' + (H - 1.5) + '" rx="10" fill="' + p.bg + '" stroke="' + p.border + '" stroke-width="1.2"/>' +
+                    '<rect x="10" y="8" width="24" height="24" rx="6.5" fill="' + p.chip + '" stroke="' + p.chipBorder + '"/>' +
+                    '<g transform="translate(15 13) scale(0.58)" fill="none" stroke="' + p.accent + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></g>' +
+                    '<text x="43" y="24.5" font-family="' + FONT + '" font-size="12.5" font-weight="600" fill="' + p.muted + '">Profile views</text>' +
+                    '<circle class="pv" cx="136" cy="20" r="2.8" fill="' + p.accent + '"/>' +
+                    '<text x="191" y="24.5" font-family="' + FONT + '" font-size="13" font-weight="700" text-anchor="end" fill="' + p.fg + '">' + count + '</text></svg>'
+                }
+                return { palette, stats, langs, streak, streaks, trophies, activity, repo, contributors, calendar, snake, city, overview, wakatime, views, level, rank, ROWS }
               })()
-            const CARDS = [{"kind":"overview","opts":{"calendar":true,"languages":false,"achievements":false,"habits":false},"hideBorder":true,"files":[{"file":"profile-assets/card-overview-light.svg","colors":{"bg":"ffffff","fg":"24292e","line":"24292e","point":"24292e"}},{"file":"profile-assets/card-overview-dark.svg","colors":{"bg":"141321","fg":"a9fef7","line":"fe428e","point":"f8d847"}}]},{"kind":"langs","opts":{"layout":"compact","count":10},"hideBorder":true,"files":[{"file":"profile-assets/card-langs-light.svg","colors":{"bg":"ffffff","fg":"24292e","line":"24292e","point":"24292e"}},{"file":"profile-assets/card-langs-dark.svg","colors":{"bg":"141321","fg":"a9fef7","line":"fe428e","point":"f8d847"}}]},{"kind":"streak","opts":{"mode":"daily"},"hideBorder":true,"files":[{"file":"profile-assets/card-streak-light.svg","colors":{"bg":"ffffff","fg":"24292e","line":"24292e","point":"24292e"}},{"file":"profile-assets/card-streak-dark.svg","colors":{"bg":"141321","fg":"a9fef7","line":"fe428e","point":"f8d847"}}]},{"kind":"stats","opts":{"rows":["stars","commits","prs","issues","contribs"],"icons":true,"allCommits":true,"hideRank":false},"hideBorder":true,"files":[{"file":"profile-assets/card-stats-light.svg","colors":{"bg":"ffffff","fg":"24292e","line":"24292e","point":"24292e"}},{"file":"profile-assets/card-stats-dark.svg","colors":{"bg":"141321","fg":"a9fef7","line":"fe428e","point":"f8d847"}}]},{"kind":"stats","opts":{"rows":["stars","commits","prs","issues","contribs"],"icons":true,"allCommits":false,"hideRank":false},"hideBorder":true,"files":[{"file":"profile-assets/card-stats-2-light.svg","colors":{"bg":"ffffff","fg":"24292e","line":"24292e","point":"24292e"}},{"file":"profile-assets/card-stats-2-dark.svg","colors":{"bg":"141321","fg":"a9fef7","line":"fe428e","point":"f8d847"}}]}]
+            const LIGHT = { bg: "ffffff", surface: "fafafa", chip: "fef2f2", chipBorder: "fecdd3", border: "e5e7eb", track: "f1f3f5", faint: "e5e7eb", fg: "111827", muted: "6b7280", line: "dc2626", line2: "9f1239", point: "e11d48", heat: ["f1f3f5", "fecdd3", "fb7185", "e11d48", "9f1239"] }
+            const DARK = { bg: "13161c", surface: "191d26", chip: "261318", chipBorder: "4c1d28", border: "2a2e39", track: "21252f", faint: "262a35", fg: "f3f4f6", muted: "9ca3af", line: "ef4444", line2: "be123c", point: "ff4d6d", heat: ["21252f", "5c1420", "9f1239", "dc2626", "ff4d6d"] }
+            const CARDS = [
+              { kind: "overview", opts: { calendar: true, languages: false, achievements: false, habits: false }, hideBorder: false, files: [{ file: "profile-assets/card-overview-light.svg", colors: LIGHT }, { file: "profile-assets/card-overview-dark.svg", colors: DARK }] },
+              { kind: "langs", opts: { layout: "compact", count: 10 }, hideBorder: false, files: [{ file: "profile-assets/card-langs-light.svg", colors: LIGHT }, { file: "profile-assets/card-langs-dark.svg", colors: DARK }] },
+              { kind: "streak", opts: { mode: "daily" }, hideBorder: false, files: [{ file: "profile-assets/card-streak-light.svg", colors: LIGHT }, { file: "profile-assets/card-streak-dark.svg", colors: DARK }] },
+              { kind: "stats", opts: { rows: ["stars", "commits", "prs", "issues", "contribs"], icons: true, allCommits: true, hideRank: false, layout: "hero", title: "All-time activity", badge: "ALL TIME", solidBadge: true }, hideBorder: false, files: [{ file: "profile-assets/card-stats-light.svg", colors: LIGHT }, { file: "profile-assets/card-stats-dark.svg", colors: DARK }] },
+              { kind: "stats", opts: { rows: ["stars", "commits", "prs", "issues", "contribs"], icons: true, allCommits: false, hideRank: false, title: "This year activity", badge: "This year" }, hideBorder: false, files: [{ file: "profile-assets/card-stats-2-light.svg", colors: LIGHT }, { file: "profile-assets/card-stats-2-dark.svg", colors: DARK }] },
+              { kind: "views", opts: { user: "Laykimhoung", fallback: "731" }, hideBorder: false, files: [{ file: "profile-assets/btn-views-light.svg", colors: LIGHT }, { file: "profile-assets/btn-views-dark.svg", colors: DARK }] }
+            ]
             const login = context.repo.owner
             let d = {}
-            if (CARDS.some((c) => !['repo', 'gist', 'contributors', 'wakatime'].includes(c.kind))) {
+            if (CARDS.some((c) => !['repo', 'gist', 'contributors', 'wakatime', 'views'].includes(c.kind))) {
               const u = (await github.graphql("query($login: String!) { user(login: $login) { name login followers { totalCount } pullRequests { totalCount } merged: pullRequests(states: MERGED) { totalCount } issues { totalCount } repositoryDiscussions { totalCount } repositoryDiscussionComments(onlyAnswers: true) { totalCount } repositoriesContributedTo(contributionTypes: [COMMIT, ISSUE, PULL_REQUEST, REPOSITORY]) { totalCount } repositories(ownerAffiliations: OWNER, isFork: false, first: 100, orderBy: { field: STARGAZERS, direction: DESC }) { totalCount nodes { stargazerCount forkCount languages(first: 10, orderBy: { field: SIZE, direction: DESC }) { edges { size node { name color } } } } } contributionsCollection { totalCommitContributions totalPullRequestReviewContributions contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } } } } }", { login })).user, cc = u.contributionsCollection, langs = {}
               u.repositories.nodes.forEach((n) => n.languages.edges.forEach((e) => { const l = langs[e.node.name] || (langs[e.node.name] = { name: e.node.name, color: e.node.color, size: 0 }); l.size += e.size }))
               d = { name: u.name, login: u.login, followers: u.followers.totalCount, repos: u.repositories.totalCount, stars: u.repositories.nodes.reduce((s, n) => s + n.stargazerCount, 0), forks: u.repositories.nodes.reduce((s, n) => s + n.forkCount, 0),
@@ -411,11 +601,20 @@ jobs:
               const g = (await github.rest.gists.get({ gist_id: id })).data, f = Object.values(g.files || {})[0] || {}
               return { owner: g.owner && g.owner.login, name: f.filename || id, description: g.description, stars: 0, forks: (g.forks || []).length, language: f.language, color: '' }
             }
+            async function viewsCount(user) {
+              const r = await fetch('https://komarev.com/ghpvc/?username=' + encodeURIComponent(user || login) + '&style=flat')
+              if (!r.ok) throw new Error('HTTP ' + r.status)
+              const svg = await r.text()
+              const texts = [...svg.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m) => m[1].trim()).filter(Boolean)
+              const raw = texts[texts.length - 1]
+              if (!raw || !/^\d+$/.test(raw)) throw new Error('Invalid count: ' + raw)
+              return { count: Number(raw).toLocaleString('en-US') }
+            }
             fs.mkdirSync('profile-assets', { recursive: true })
             const keep = new Set()
             for (const c of CARDS) {
               let data
-              try { data = c.kind === 'repo' ? await repo(c.opts.repo) : c.kind === 'gist' ? await gist(c.opts.id) : c.kind === 'contributors' ? await people(c.opts.repo, c.opts.max) : c.kind === 'wakatime' ? await waka(c.opts.user) : d }
+              try { data = c.kind === 'repo' ? await repo(c.opts.repo) : c.kind === 'gist' ? await gist(c.opts.id) : c.kind === 'contributors' ? await people(c.opts.repo, c.opts.max) : c.kind === 'wakatime' ? await waka(c.opts.user) : c.kind === 'views' ? await viewsCount(c.opts.user) : d }
               catch (e) { console.log('::warning::' + c.files[0].file + ' kept as it was: ' + String(e.message || e).split('\n')[0]); c.files.forEach((f) => keep.add(f.file)); continue }
               for (const f of c.files) { fs.writeFileSync(f.file, C[c.kind === 'gist' ? 'repo' : c.kind](data, Object.assign({ gist: c.kind === 'gist' }, c.opts), C.palette(f.colors, c.hideBorder))); keep.add(f.file) }
             }
