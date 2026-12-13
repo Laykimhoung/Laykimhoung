@@ -602,13 +602,14 @@ jobs:
               return { owner: g.owner && g.owner.login, name: f.filename || id, description: g.description, stars: 0, forks: (g.forks || []).length, language: f.language, color: '' }
             }
             async function viewsCount(user) {
-              const r = await fetch('https://komarev.com/ghpvc/?username=' + encodeURIComponent(user || login) + '&style=flat')
+              const r = await fetch('https://komarev.com/ghpvc/?username=' + encodeURIComponent(user || login) + '&style=flat', { signal: AbortSignal.timeout(10000) })
               if (!r.ok) throw new Error('HTTP ' + r.status)
               const svg = await r.text()
               const texts = [...svg.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m) => m[1].trim()).filter(Boolean)
               const raw = texts[texts.length - 1]
-              if (!raw || !/^\d+$/.test(raw)) throw new Error('Invalid count: ' + raw)
-              return { count: Number(raw).toLocaleString('en-US') }
+              const clean = raw ? raw.replace(/,/g, '') : ''
+              if (!clean || !/^\d+$/.test(clean)) throw new Error('Invalid count: ' + raw)
+              return { count: Number(clean).toLocaleString('en-US') }
             }
             fs.mkdirSync('profile-assets', { recursive: true })
             const keep = new Set()
