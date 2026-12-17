@@ -550,19 +550,7 @@ jobs:
                   const list = ls.map((l, i) => { const cx = i % 2 ? 210 : 24, cy = 110 + Math.floor(i / 2) * 22; return '<circle cx="' + (cx + 5) + '" cy="' + (cy - 4) + '" r="5" fill="#' + WAKA[i % WAKA.length] + '"/><text x="' + (cx + 16) + '" y="' + cy + '" font-size="13" fill="' + p.fg + '">' + esc(l.name) + ' <tspan fill="' + p.muted + '">' + esc(l.text || l.percent.toFixed(1) + '%') + '</tspan></text>' }).join('')
                   return frame(400, 96 + Math.ceil(ls.length / 2) * 22 + 6, p, title, '<text x="24" y="60" font-size="13" fill="' + p.muted + '">' + sub + '</text><clipPath id="wb"><rect x="24" y="72" width="352" height="10" rx="5"/></clipPath><rect x="24" y="72" width="352" height="10" rx="5" fill="' + p.track + '"/><g clip-path="url(#wb)">' + bar + '</g>' + list)
                 }
-                function views(v, o, p) {
-                  const W = 204, H = 40, count = esc((v && v.count) || o.fallback || '700+')
-                  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Profile views: ' + count + '"><title>Profile views: ' + count + '</title>' +
-                    '<style>@keyframes pulseV{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:1;transform:scale(1.25)}}.pv{transform-box:fill-box;transform-origin:50% 50%;animation:pulseV 2.2s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.pv{animation:none !important;opacity:1 !important;transform:none !important}}</style>' +
-                    '<defs><linearGradient id="vg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="' + p.accent2 + '"/><stop offset="100%" stop-color="' + p.point + '"/></linearGradient></defs>' +
-                    '<rect x="0.75" y="0.75" width="' + (W - 1.5) + '" height="' + (H - 1.5) + '" rx="10" fill="' + p.bg + '" stroke="' + p.border + '" stroke-width="1.2"/>' +
-                    '<rect x="10" y="8" width="24" height="24" rx="6.5" fill="' + p.chip + '" stroke="' + p.chipBorder + '"/>' +
-                    '<g transform="translate(15 13) scale(0.58)" fill="none" stroke="' + p.accent + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></g>' +
-                    '<text x="43" y="24.5" font-family="' + FONT + '" font-size="12.5" font-weight="600" fill="' + p.muted + '">Profile views</text>' +
-                    '<circle class="pv" cx="136" cy="20" r="2.8" fill="' + p.accent + '"/>' +
-                    '<text x="191" y="24.5" font-family="' + FONT + '" font-size="13" font-weight="700" text-anchor="end" fill="' + p.fg + '">' + count + '</text></svg>'
-                }
-                return { palette, stats, langs, streak, streaks, trophies, activity, repo, contributors, calendar, snake, city, overview, wakatime, views, level, rank, ROWS }
+                return { palette, stats, langs, streak, streaks, trophies, activity, repo, contributors, calendar, snake, city, overview, wakatime, level, rank, ROWS }
               })()
             const LIGHT = { bg: "ffffff", surface: "fafafa", chip: "fef2f2", chipBorder: "fecdd3", border: "e5e7eb", track: "f1f3f5", faint: "e5e7eb", fg: "111827", muted: "6b7280", line: "dc2626", line2: "9f1239", point: "e11d48", heat: ["f1f3f5", "fecdd3", "fb7185", "e11d48", "9f1239"] }
             const DARK = { bg: "13161c", surface: "191d26", chip: "261318", chipBorder: "4c1d28", border: "2a2e39", track: "21252f", faint: "262a35", fg: "f3f4f6", muted: "9ca3af", line: "ef4444", line2: "be123c", point: "ff4d6d", heat: ["21252f", "5c1420", "9f1239", "dc2626", "ff4d6d"] }
@@ -571,12 +559,11 @@ jobs:
               { kind: "langs", opts: { layout: "compact", count: 10 }, hideBorder: false, files: [{ file: "profile-assets/card-langs-light.svg", colors: LIGHT }, { file: "profile-assets/card-langs-dark.svg", colors: DARK }] },
               { kind: "streak", opts: { mode: "daily" }, hideBorder: false, files: [{ file: "profile-assets/card-streak-light.svg", colors: LIGHT }, { file: "profile-assets/card-streak-dark.svg", colors: DARK }] },
               { kind: "stats", opts: { rows: ["stars", "commits", "prs", "issues", "contribs"], icons: true, allCommits: true, hideRank: false, layout: "hero", title: "All-time activity", badge: "ALL TIME", solidBadge: true }, hideBorder: false, files: [{ file: "profile-assets/card-stats-light.svg", colors: LIGHT }, { file: "profile-assets/card-stats-dark.svg", colors: DARK }] },
-              { kind: "stats", opts: { rows: ["stars", "commits", "prs", "issues", "contribs"], icons: true, allCommits: false, hideRank: false, title: "This year activity", badge: "This year" }, hideBorder: false, files: [{ file: "profile-assets/card-stats-2-light.svg", colors: LIGHT }, { file: "profile-assets/card-stats-2-dark.svg", colors: DARK }] },
-              { kind: "views", opts: { user: "Laykimhoung", fallback: "731" }, hideBorder: false, files: [{ file: "profile-assets/btn-views-light.svg", colors: LIGHT }, { file: "profile-assets/btn-views-dark.svg", colors: DARK }] }
+              { kind: "stats", opts: { rows: ["stars", "commits", "prs", "issues", "contribs"], icons: true, allCommits: false, hideRank: false, title: "This year activity", badge: "This year" }, hideBorder: false, files: [{ file: "profile-assets/card-stats-2-light.svg", colors: LIGHT }, { file: "profile-assets/card-stats-2-dark.svg", colors: DARK }] }
             ]
             const login = context.repo.owner
             let d = {}
-            if (CARDS.some((c) => !['repo', 'gist', 'contributors', 'wakatime', 'views'].includes(c.kind))) {
+            if (CARDS.some((c) => !['repo', 'gist', 'contributors', 'wakatime'].includes(c.kind))) {
               const u = (await github.graphql("query($login: String!) { user(login: $login) { name login followers { totalCount } pullRequests { totalCount } merged: pullRequests(states: MERGED) { totalCount } issues { totalCount } repositoryDiscussions { totalCount } repositoryDiscussionComments(onlyAnswers: true) { totalCount } repositoriesContributedTo(contributionTypes: [COMMIT, ISSUE, PULL_REQUEST, REPOSITORY]) { totalCount } repositories(ownerAffiliations: OWNER, isFork: false, first: 100, orderBy: { field: STARGAZERS, direction: DESC }) { totalCount nodes { stargazerCount forkCount languages(first: 10, orderBy: { field: SIZE, direction: DESC }) { edges { size node { name color } } } } } contributionsCollection { totalCommitContributions totalPullRequestReviewContributions contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } } } } }", { login })).user, cc = u.contributionsCollection, langs = {}
               u.repositories.nodes.forEach((n) => n.languages.edges.forEach((e) => { const l = langs[e.node.name] || (langs[e.node.name] = { name: e.node.name, color: e.node.color, size: 0 }); l.size += e.size }))
               d = { name: u.name, login: u.login, followers: u.followers.totalCount, repos: u.repositories.totalCount, stars: u.repositories.nodes.reduce((s, n) => s + n.stargazerCount, 0), forks: u.repositories.nodes.reduce((s, n) => s + n.forkCount, 0),
@@ -605,21 +592,11 @@ jobs:
               const g = (await github.rest.gists.get({ gist_id: id })).data, f = Object.values(g.files || {})[0] || {}
               return { owner: g.owner && g.owner.login, name: f.filename || id, description: g.description, stars: 0, forks: (g.forks || []).length, language: f.language, color: '' }
             }
-            async function viewsCount(user) {
-              const r = await fetch('https://komarev.com/ghpvc/?username=' + encodeURIComponent(user || login) + '&style=flat', { signal: AbortSignal.timeout(10000) })
-              if (!r.ok) throw new Error('HTTP ' + r.status)
-              const svg = await r.text()
-              const texts = [...svg.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m) => m[1].trim()).filter(Boolean)
-              const raw = texts[texts.length - 1]
-              const clean = raw ? raw.replace(/,/g, '') : ''
-              if (!clean || !/^\d+$/.test(clean)) throw new Error('Invalid count: ' + raw)
-              return { count: Number(clean).toLocaleString('en-US') }
-            }
             fs.mkdirSync('profile-assets', { recursive: true })
             const keep = new Set()
             for (const c of CARDS) {
               let data
-              try { data = c.kind === 'repo' ? await repo(c.opts.repo) : c.kind === 'gist' ? await gist(c.opts.id) : c.kind === 'contributors' ? await people(c.opts.repo, c.opts.max) : c.kind === 'wakatime' ? await waka(c.opts.user) : c.kind === 'views' ? await viewsCount(c.opts.user) : d }
+              try { data = c.kind === 'repo' ? await repo(c.opts.repo) : c.kind === 'gist' ? await gist(c.opts.id) : c.kind === 'contributors' ? await people(c.opts.repo, c.opts.max) : c.kind === 'wakatime' ? await waka(c.opts.user) : d }
               catch (e) { console.log('::warning::' + c.files[0].file + ' kept as it was: ' + String(e.message || e).split('\n')[0]); c.files.forEach((f) => keep.add(f.file)); continue }
               for (const f of c.files) { fs.writeFileSync(f.file, C[c.kind === 'gist' ? 'repo' : c.kind](data, Object.assign({ gist: c.kind === 'gist' }, c.opts), C.palette(f.colors, c.hideBorder))); keep.add(f.file) }
             }

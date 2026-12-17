@@ -21,12 +21,6 @@
       <img src="profile-assets/btn-opensource-light.svg" alt="Open Source GitHub @Xakuraii" />
     </picture>
   </a>
-  &nbsp;
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="profile-assets/btn-views-dark.svg" />
-    <img src="profile-assets/btn-views-light.svg" alt="Profile views" />
-  </picture>
-  <img src="https://komarev.com/ghpvc/?username=Laykimhoung&style=pixel" alt="" width="1" height="1" />
 </p>
 
 <h2 align="center">Overview</h2>
